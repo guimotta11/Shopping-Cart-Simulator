@@ -1,0 +1,299 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Authenticated serverless shopping cart lab.
+
+Parameters:
+  FrontendMode:
+    Type: String
+    Default: cloudfront
+    AllowedValues: [cloudfront, local]
+    Description: Use local only for testing when a CloudFront distribution cannot be created.
+
+Conditions:
+  DeployCloudFront: !Equals [!Ref FrontendMode, cloudfront]
+
+Resources:
+  FrontendBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+
+  OriginAccess:
+    Condition: DeployCloudFront
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub '${AWS::StackName}-${AWS::Region}'
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  FrontendCache:
+    Condition: DeployCloudFront
+    Type: AWS::CloudFront::CachePolicy
+    Properties:
+      CachePolicyConfig:
+        Name: !Sub '${AWS::StackName}-${AWS::Region}'
+        DefaultTTL: 300
+        MinTTL: 0
+        MaxTTL: 3600
+        ParametersInCacheKeyAndForwardedToOrigin:
+          EnableAcceptEncodingBrotli: true
+          EnableAcceptEncodingGzip: true
+          CookiesConfig:
+            CookieBehavior: none
+          HeadersConfig:
+            HeaderBehavior: none
+          QueryStringsConfig:
+            QueryStringBehavior: none
+
+  SiteDistribution:
+    Condition: DeployCloudFront
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        DefaultRootObject: index.html
+        PriceClass: PriceClass_100
+        HttpVersion: http2
+        Origins:
+          - Id: PrivateS3
+            DomainName: !GetAtt FrontendBucket.RegionalDomainName
+            OriginAccessControlId: !Ref OriginAccess
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+        DefaultCacheBehavior:
+          TargetOriginId: PrivateS3
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD]
+          Compress: true
+          CachePolicyId: !Ref FrontendCache
+        ViewerCertificate:
+          CloudFrontDefaultCertificate: true
+
+  FrontendBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref FrontendBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - !If
+            - DeployCloudFront
+            - Effect: Allow
+              Principal:
+                Service: cloudfront.amazonaws.com
+              Action: s3:GetObject
+              Resource: !Sub '${FrontendBucket.Arn}/*'
+              Condition:
+                StringEquals:
+                  AWS:SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}'
+            - !Ref AWS::NoValue
+          - Effect: Deny
+            Principal: '*'
+            Action: s3:*
+            Resource:
+              - !GetAtt FrontendBucket.Arn
+              - !Sub '${FrontendBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+
+  Users:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Ref AWS::StackName
+      UserPoolTier: LITE
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: true
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - Name: admin_only
+            Priority: 1
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 12
+          RequireLowercase: true
+          RequireUppercase: true
+          RequireNumbers: true
+          RequireSymbols: true
+
+  UserDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      Domain: !Sub '${AWS::StackName}-${AWS::AccountId}-${AWS::Region}'
+      UserPoolId: !Ref Users
+
+  BrowserClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: shopping-cart-browser
+      UserPoolId: !Ref Users
+      GenerateSecret: false
+      PreventUserExistenceErrors: ENABLED
+      EnableTokenRevocation: true
+      ExplicitAuthFlows:
+        - ALLOW_USER_PASSWORD_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid]
+      SupportedIdentityProviders: [COGNITO]
+      CallbackURLs:
+        - !If [DeployCloudFront, !Sub 'https://${SiteDistribution.DomainName}/', 'http://localhost:8000/']
+      LogoutURLs:
+        - !If [DeployCloudFront, !Sub 'https://${SiteDistribution.DomainName}/', 'http://localhost:8000/']
+      AccessTokenValidity: 15
+      IdTokenValidity: 15
+      TokenValidityUnits:
+        AccessToken: minutes
+        IdToken: minutes
+
+  CartTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: userId
+          AttributeType: S
+        - AttributeName: productId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: userId
+          KeyType: HASH
+        - AttributeName: productId
+          KeyType: RANGE
+
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/laboratorios/${AWS::StackName}/api'
+      RetentionInDays: 7
+  FunctionLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/laboratorios/${AWS::StackName}/lambda'
+      RetentionInDays: 7
+
+  CartApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: lab
+      Auth:
+        DefaultAuthorizer: CognitoJwt
+        Authorizers:
+          CognitoJwt:
+            IdentitySource: '$request.header.Authorization'
+            JwtConfiguration:
+              issuer: !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${Users}'
+              audience:
+                - !Ref BrowserClient
+      CorsConfiguration:
+        AllowOrigins:
+          - !If [DeployCloudFront, !Sub 'https://${SiteDistribution.DomainName}', 'http://localhost:8000']
+        AllowHeaders: [authorization, content-type]
+        AllowMethods: [GET, PUT, DELETE, OPTIONS]
+        MaxAge: 300
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 10
+        ThrottlingBurstLimit: 20
+      AccessLogSettings:
+        DestinationArn: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${ApiLogs}'
+        Format: '{"requestId":"$context.requestId","route":"$context.routeKey","status":"$context.status","responseLatency":"$context.responseLatency"}'
+
+  CartFunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: CartDataAndLogs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [dynamodb:Query, dynamodb:PutItem, dynamodb:DeleteItem]
+                Resource: !GetAtt CartTable.Arn
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt FunctionLogs.Arn
+
+  CartFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: handler.lambda_handler
+      Runtime: python3.12
+      MemorySize: 128
+      Timeout: 5
+      Role: !GetAtt CartFunctionRole.Arn
+      LoggingConfig:
+        LogGroup: !Ref FunctionLogs
+      Environment:
+        Variables:
+          CART_TABLE: !Ref CartTable
+      Events:
+        ReadCart:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CartApi
+            Path: /cart
+            Method: GET
+            PayloadFormatVersion: '2.0'
+        SetItem:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CartApi
+            Path: /cart/{productId}
+            Method: PUT
+            PayloadFormatVersion: '2.0'
+        DeleteItem:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CartApi
+            Path: /cart/{productId}
+            Method: DELETE
+            PayloadFormatVersion: '2.0'
+
+Outputs:
+  SiteUrl:
+    Value: !If [DeployCloudFront, !Sub 'https://${SiteDistribution.DomainName}/', 'http://localhost:8000/']
+  DistributionId:
+    Condition: DeployCloudFront
+    Value: !Ref SiteDistribution
+  FrontendBucket:
+    Value: !Ref FrontendBucket
+  ApiUrl:
+    Value: !Sub 'https://${CartApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/lab'
+  ApiId:
+    Value: !Ref CartApi
+  UserPoolId:
+    Value: !Ref Users
+  ClientId:
+    Value: !Ref BrowserClient
+  AuthUrl:
+    Value: !Sub 'https://${UserDomain}.auth.${AWS::Region}.amazoncognito.com'
+  TableName:
+    Value: !Ref CartTable
+  FunctionName:
+    Value: !Ref CartFunction
+  ApiLogGroup:
+    Value: !Ref ApiLogs
+  FunctionLogGroup:
+    Value: !Ref FunctionLogs
