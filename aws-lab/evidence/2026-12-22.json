@@ -1,0 +1,131 @@
+{
+  "date_utc": "2026-12-22T21:22:37.774401+00:00",
+  "region": "us-east-2",
+  "frontend_mode": "local",
+  "checks": [
+    {
+      "check": "S3 blocks public access",
+      "result": "passed",
+      "detail": null
+    },
+    {
+      "check": "Seven frontend assets in private S3",
+      "result": "passed",
+      "detail": 7
+    },
+    {
+      "check": "Anonymous direct S3 access denied",
+      "result": "passed",
+      "detail": 403
+    },
+    {
+      "check": "Browser CORS preflight",
+      "result": "passed",
+      "detail": 204
+    },
+    {
+      "check": "Unauthenticated request rejected",
+      "result": "passed",
+      "detail": 401
+    },
+    {
+      "check": "Invalid token rejected",
+      "result": "passed",
+      "detail": 401
+    },
+    {
+      "check": "Two Cognito users authenticated",
+      "result": "passed",
+      "detail": null
+    },
+    {
+      "check": "ID token rejected by Lambda",
+      "result": "passed",
+      "detail": 403
+    },
+    {
+      "check": "New cart is empty",
+      "result": "passed",
+      "detail": 200
+    },
+    {
+      "check": "Add two keyboards at server-side price",
+      "result": "passed",
+      "detail": 200
+    },
+    {
+      "check": "Read persisted cart",
+      "result": "passed",
+      "detail": 200
+    },
+    {
+      "check": "DynamoDB stores user-scoped quantity",
+      "result": "passed",
+      "detail": null
+    },
+    {
+      "check": "Invalid quantity rejected",
+      "result": "passed",
+      "detail": 400
+    },
+    {
+      "check": "Unknown product rejected",
+      "result": "passed",
+      "detail": 404
+    },
+    {
+      "check": "Second user sees an empty cart",
+      "result": "passed",
+      "detail": 200
+    },
+    {
+      "check": "Second user stores an independent cart",
+      "result": "passed",
+      "detail": 200
+    },
+    {
+      "check": "First cart unchanged by second user and invalid writes",
+      "result": "passed",
+      "detail": 200
+    },
+    {
+      "check": "Update quantity",
+      "result": "passed",
+      "detail": 200
+    },
+    {
+      "check": "Remove item",
+      "result": "passed",
+      "detail": 200
+    },
+    {
+      "check": "Other user's cart remains intact",
+      "result": "passed",
+      "detail": 200
+    },
+    {
+      "check": "Remove second user's item",
+      "result": "passed",
+      "detail": 200
+    },
+    {
+      "check": "Temporary test users and cart data removed",
+      "result": "passed",
+      "detail": null
+    }
+  ],
+  "cloudwatch": {
+    "expected_lambda_requests": 13,
+    "matched_request_ids": 13,
+    "expected_api_requests": 15,
+    "matched_api_request_ids": 15,
+    "metrics": {
+      "api_request_count": 16,
+      "api_4xx": 5,
+      "api_5xx": 0,
+      "lambda_invocations": 13,
+      "lambda_errors": 0,
+      "lambda_throttles": 0
+    }
+  }
+}
