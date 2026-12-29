@@ -12,24 +12,20 @@ Este laboratorio amplía el carrito original en HTML y CSS con un carrito person
 
 ## Resultados de las pruebas en AWS
 
-El 22/12/2026 (UTC), la plantilla AWS SAM pasó la validación y las 22 comprobaciones de integración se completaron correctamente en `us-east-2`.
+El 29/12/2026 (UTC), el despliegue completo en `us-east-2` superó las **24 comprobaciones automatizadas de integración** con `FrontendMode=cloudfront`. Una prueba adicional en el navegador confirmó el inicio de sesión y la persistencia del carrito entre sesiones.
 
-| Resultado observado | Valor |
-|---|---:|
-| Archivos del frontend subidos a S3 privado | 7 |
-| Solicitud anónima a S3 | HTTP 403 |
-| Usuarios de prueba autenticados en Cognito | 2 |
-| Solicitudes de API Gateway | 16 |
-| Errores 4xx de la API (rechazos intencionados en las pruebas) | 5 |
-| Errores 5xx de la API | 0 |
-| Invocaciones Lambda | 13 |
-| Errores / limitaciones de Lambda | 0 / 0 |
-| Identificadores de solicitud correlacionados entre API y Lambda | 13/13 |
-| Identificadores de solicitud encontrados en los registros de la API | 15/15 |
+| Servicio | Resultado observado |
+|---|---|
+| CloudFront y S3 privado | CloudFront sirvió el sitio y el archivo `config.json` por HTTPS (HTTP 200). El bucket de S3 almacenó siete archivos y denegó el acceso anónimo (HTTP 403). |
+| Cognito y API Gateway | Dos usuarios de prueba iniciaron sesión y mantuvieron carritos independientes. La API devolvió HTTP 401 para solicitudes sin token o con un token inválido. Lambda rechazó un token de identidad con HTTP 403. |
+| DynamoDB | Una lectura con consistencia fuerte confirmó dos teclados en el carrito del usuario autenticado. Tras eliminar los artículos, el carrito quedó vacío. |
+| CloudWatch | En ambas pruebas, API Gateway registró 25 solicitudes, incluidas tres solicitudes preliminares de CORS, cinco respuestas 4xx esperadas y ninguna respuesta 5xx. Las 20 invocaciones de Lambda coincidieron con los identificadores de las solicitudes de la API, sin errores ni limitaciones de tasa. |
 
-Las pruebas confirmaron la persistencia en DynamoDB, el aislamiento de datos entre usuarios, la validación de entradas y el cálculo de precios en el servidor. La creación de la distribución de CloudFront devolvió HTTP 403 debido al requisito de verificación de la cuenta de AWS. Los otros seis servicios se implementaron y probaron con el frontend en modo local, incluido el origen privado S3. La distribución por CloudFront y la autenticación OAuth en el navegador siguen pendientes de validación.
+En el navegador, inicié sesión con Cognito mediante el flujo de código de autorización de OAuth 2.0 con PKCE (S256) y cambié la contraseña temporal. Añadí dos teclados mecánicos por un total de **R$ 1.300,00**. La cantidad y el total se mantuvieron al recargar la página y al cerrar la sesión y volver a iniciarla. Eliminé los teclados y recargué la página. El carrito seguía vacío y el total era de R$ 0,00.
 
-[Evidencias de las pruebas](aws-lab/evidence/2026-12-22.json) · [Guía del laboratorio](aws-lab/README.es.md)
+[PR #1](https://github.com/guimotta11/Shopping-Cart-Simulator/pull/1) · [Comprobaciones automatizadas](aws-lab/evidence/shopping-cart-cloudfront-evidence.json) · [Resultados del navegador y de CloudWatch](aws-lab/evidence/shopping-cart-pr1-validation.json) · [Guía del laboratorio](aws-lab/README.es.md)
+
+El 22/12, las 22 comprobaciones se completaron correctamente con el frontend local mientras la cuenta esperaba la verificación de AWS. [Evidencias del modo local](aws-lab/evidence/2026-12-22.json)
 
 ## Proyecto original
 

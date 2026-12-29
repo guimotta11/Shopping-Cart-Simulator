@@ -12,24 +12,20 @@ Este laboratório amplia o carrinho original em HTML e CSS com um carrinho pesso
 
 ## Resultados dos testes na AWS
 
-Em 22/12/2026 (UTC), o template AWS SAM passou na validação e os 22 testes de integração passaram na região `us-east-2`.
+Em 29/12/2026 (UTC), a implantação completa em `us-east-2` passou nas **24 verificações automatizadas de integração** com `FrontendMode=cloudfront`. Um teste separado no navegador confirmou o login e a persistência do carrinho entre sessões.
 
-| Resultado observado | Valor |
-|---|---:|
-| Arquivos do frontend enviados ao S3 privado | 7 |
-| Requisição anônima ao S3 | HTTP 403 |
-| Usuários de teste autenticados no Cognito | 2 |
-| Requisições do API Gateway | 16 |
-| Erros 4xx da API (rejeições intencionais nos testes) | 5 |
-| Erros 5xx da API | 0 |
-| Invocações Lambda | 13 |
-| Erros / throttles da Lambda | 0 / 0 |
-| IDs de requisição correspondentes entre API e Lambda | 13/13 |
-| IDs de requisição encontrados nos logs da API | 15/15 |
+| Serviço | Resultado observado |
+|---|---|
+| CloudFront e S3 privado | O CloudFront entregou o site e o arquivo `config.json` por HTTPS (HTTP 200). O bucket S3 armazenou sete arquivos e recusou o acesso anônimo (HTTP 403). |
+| Cognito e API Gateway | Dois usuários de teste fizeram login e mantiveram carrinhos independentes. A API retornou HTTP 401 para requisições sem token ou com token inválido. A Lambda rejeitou um token de identidade com HTTP 403. |
+| DynamoDB | Uma leitura com consistência forte confirmou dois teclados no carrinho do usuário autenticado. Após a remoção, o carrinho ficou vazio. |
+| CloudWatch | Nos dois testes, o API Gateway registrou 25 requisições, incluindo três verificações prévias de CORS, cinco respostas 4xx esperadas e nenhuma resposta 5xx. As 20 invocações da Lambda corresponderam aos IDs das requisições da API, sem erros nem limitações de taxa. |
 
-Os testes confirmaram persistência no DynamoDB, isolamento de dados entre usuários, validação de entradas e cálculo de preços no servidor. A criação da distribuição CloudFront retornou HTTP 403 porque a AWS exige a verificação da conta. Os outros seis serviços foram implantados e testados com o frontend em modo local, incluindo a origem privada S3. A entrega pelo CloudFront e a autenticação OAuth no navegador ainda precisam de validação.
+No navegador, fiz login pelo Cognito com o fluxo de código de autorização do OAuth 2.0 e PKCE (S256) e alterei a senha temporária. Adicionei dois teclados mecânicos, totalizando **R$ 1.300,00**. A quantidade e o total persistiram após recarregar a página e depois de sair e entrar novamente. Removi os teclados e recarreguei a página. O carrinho continuou vazio, com total de R$ 0,00.
 
-[Evidências dos testes](aws-lab/evidence/2026-12-22.json) · [Guia do laboratório](aws-lab/README.pt-BR.md)
+[PR #1](https://github.com/guimotta11/Shopping-Cart-Simulator/pull/1) · [Verificações automatizadas](aws-lab/evidence/shopping-cart-cloudfront-evidence.json) · [Resultados do navegador e do CloudWatch](aws-lab/evidence/shopping-cart-pr1-validation.json) · [Guia do laboratório](aws-lab/README.pt-BR.md)
+
+Em 22/12, as 22 verificações passaram com o frontend local enquanto a conta aguardava a verificação da AWS. [Evidências do modo local](aws-lab/evidence/2026-12-22.json)
 
 ## Projeto original
 

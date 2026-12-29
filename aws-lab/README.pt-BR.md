@@ -64,7 +64,22 @@ Para testar no navegador, crie um usuário de demonstração no pool do Cognito 
 
 ## Validação na AWS
 
-As evidências da primeira execução estão resumidas no README do repositório. A criação do CloudFront foi tentada e retornou um erro de verificação da conta. Os testes de integração reais utilizaram a stack alternativa em modo local.
+Em 29/12/2026 (UTC), a implantação completa em `us-east-2` passou nas **24 verificações automatizadas de integração** com `FrontendMode=cloudfront`. Um teste separado no navegador confirmou o login e a persistência do carrinho entre sessões.
+
+| Serviço | Resultado observado |
+|---|---|
+| CloudFront e S3 privado | O CloudFront entregou o site e o arquivo `config.json` por HTTPS (HTTP 200). O bucket S3 armazenou sete arquivos e recusou o acesso anônimo (HTTP 403). |
+| Cognito e API Gateway | Dois usuários de teste fizeram login e mantiveram carrinhos independentes. A API retornou HTTP 401 para requisições sem token ou com token inválido. A Lambda rejeitou um token de identidade com HTTP 403. |
+| DynamoDB | Uma leitura com consistência forte confirmou dois teclados no carrinho do usuário autenticado. Após a remoção, o carrinho ficou vazio. |
+| CloudWatch | Nos dois testes, o API Gateway registrou 25 requisições, incluindo três verificações prévias de CORS, cinco respostas 4xx esperadas e nenhuma resposta 5xx. As 20 invocações da Lambda corresponderam aos IDs das requisições da API, sem erros nem limitações de taxa. |
+
+No navegador, fiz login pelo Cognito com o fluxo de código de autorização do OAuth 2.0 e PKCE (S256) e alterei a senha temporária. Adicionei dois teclados mecânicos, totalizando **R$ 1.300,00**. A quantidade e o total persistiram após recarregar a página e depois de sair e entrar novamente. Removi os teclados e recarreguei a página. O carrinho continuou vazio, com total de R$ 0,00.
+
+Na execução automatizada, o CloudWatch registrou todos os 15 IDs de requisição acompanhados na API e os 13 IDs da Lambda. Os totais acima incluem o teste no navegador. Após a validação, removi os usuários e os dados de teste. O CloudFormation confirmou a exclusão da stack e dos 18 recursos, incluindo a distribuição e o bucket S3 privado. Também confirmei a exclusão do bucket de implantação.
+
+[PR #1](https://github.com/guimotta11/Shopping-Cart-Simulator/pull/1) · [Verificações automatizadas](evidence/shopping-cart-cloudfront-evidence.json) · [Resultados do navegador e do CloudWatch](evidence/shopping-cart-pr1-validation.json) · [README do repositório](../README.pt-BR.md)
+
+Em 22/12, as 22 verificações passaram com o frontend local enquanto a conta aguardava a verificação da AWS. [Evidências do modo local](evidence/2026-12-22.json)
 
 ## Remover recursos
 

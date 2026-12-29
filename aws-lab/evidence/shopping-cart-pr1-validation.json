@@ -1,0 +1,50 @@
+{
+  "commit": "98adf2fe71dae44eb609101fee153e84d322be2f",
+  "region": "us-east-2",
+  "frontend_mode": "cloudfront",
+  "automated_integration": {
+    "passed": 24,
+    "source": "shopping-cart-cloudfront-evidence.json",
+    "tracked_api_requests": 15,
+    "matched_api_requests": 15,
+    "tracked_lambda_requests": 13,
+    "matched_lambda_requests": 13
+  },
+  "browser": {
+    "authorization": "Cognito OAuth 2.0 authorization code with PKCE S256",
+    "initial_password_change": "passed",
+    "initial_cart": "empty",
+    "item": "Mechanical keyboard",
+    "quantity": 2,
+    "total_brl_cents": 130000,
+    "after_reload": "same quantity and total",
+    "after_sign_out": "login required",
+    "after_new_login": "same quantity and total",
+    "consistent_dynamodb_read": "quantity 2",
+    "after_remove_and_reload": "empty, total 0",
+    "dynamodb_after_removal": "no items for test user",
+    "final_sign_out": "passed",
+    "remaining_test_users": 0
+  },
+  "combined_cloudwatch": {
+    "from_utc": "2026-12-29T21:05:00+00:00",
+    "until_utc": "2026-12-29T21:08:46.749993+00:00",
+    "api_log_entries": 25,
+    "preflight_requests": 3,
+    "lambda_log_entries": 20,
+    "correlated_api_and_lambda_ids": 20,
+    "metrics": {
+      "AWS/ApiGateway": {
+        "Count": 25,
+        "4xx": 5,
+        "5xx": 0
+      },
+      "AWS/Lambda": {
+        "Invocations": 20,
+        "Errors": 0,
+        "Throttles": 0
+      }
+    },
+    "note": "The integration script reports a snapshot while browser tests also ran. This combined window includes both tests. API Gateway log entries include CORS preflight requests."
+  }
+}
