@@ -2,6 +2,8 @@
 
 # Carrito de compras serverless en AWS
 
+[![Validación del laboratorio de AWS](https://github.com/guimotta11/Shopping-Cart-Simulator/actions/workflows/aws-lab.yml/badge.svg?event=pull_request)](https://github.com/guimotta11/Shopping-Cart-Simulator/actions/workflows/aws-lab.yml)
+
 Este laboratorio amplía el carrito original en HTML y CSS con un carrito personal almacenado en Amazon DynamoDB y una API autenticada. La plantilla AWS SAM define un origen privado en Amazon S3, Amazon CloudFront, Amazon Cognito, API Gateway, AWS Lambda, DynamoDB y Amazon CloudWatch.
 
 - Inicia sesión con Cognito y modifica las cantidades o elimina productos en una interfaz adaptable.

@@ -2,6 +2,8 @@
 
 # Serverless Shopping Cart on AWS
 
+[![AWS lab validation](https://github.com/guimotta11/Shopping-Cart-Simulator/actions/workflows/aws-lab.yml/badge.svg?event=pull_request)](https://github.com/guimotta11/Shopping-Cart-Simulator/actions/workflows/aws-lab.yml)
+
 This lab extends the original HTML/CSS shopping cart with a personal cart stored in Amazon DynamoDB and an authenticated API. The AWS SAM template defines a private Amazon S3 origin, Amazon CloudFront, Amazon Cognito, API Gateway, AWS Lambda, DynamoDB and Amazon CloudWatch.
 
 - Sign in through Cognito and manage quantities or remove products in a responsive browser interface.
